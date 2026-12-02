@@ -2,13 +2,13 @@
 <html lang="en"><head>
   <meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#132238">
-  <meta name="description" content="Explore cryptocurrency prices, keep a personal watchlist, and convert crypto amounts using dated exchange rates.">
+  <meta name="description" content="Explore cryptocurrency prices, keep a watchlist, convert currencies, and check saved price targets.">
   <link rel="icon" href="./icon.svg" type="image/svg+xml"><title>Crypto Watch | Market dashboard</title>
 </head><body>
 <a class="skip" href="#market">Skip to market</a>
 <header><div class="wrap topbar">
   <a class="brand" href="#overview"><img src="./icon.svg" width="42" height="42" alt=""><span>Crypto <strong>Watch</strong></span></a>
-  <nav aria-label="Dashboard sections"><a href="#market">Market</a><a href="#watchlist">Watchlist</a><a href="#converter">Converter</a></nav>
+  <nav aria-label="Dashboard sections"><a href="#market">Market</a><a href="#watchlist">Watchlist</a><a href="#converter">Converter</a><a href="#targets">Targets</a></nav>
   <div class="currency"><label for="currency">Display currency</label><select id="currency"><option>USD</option></select></div>
 </div></header>
 <main class="wrap">
@@ -16,9 +16,19 @@
     <button id="refresh" type="button" class="outline"><span aria-hidden="true">⟳</span> <span id="refresh-text">Refresh data</span></button></div>
   <section class="feature" aria-labelledby="focus-title">
     <div><p class="overline">Asset in focus</p><h2 id="focus-title">Loading market…</h2><p class="hero-price" id="focus-price">—</p><p id="focus-change"></p></div>
-    <div class="chart"><div class="chart-head"><span>Price history</span><span class="chart-unit">7 days · USD</span></div><svg id="spark" viewBox="0 0 400 90" role="img" aria-label="Price history unavailable" preserveAspectRatio="none"><path id="spark-line" fill="none" stroke="#59d6c9" stroke-width="3" vector-effect="non-scaling-stroke"></path></svg><p class="chart-note" id="focus-note"></p></div>
+    <div class="chart"><div class="chart-head"><span>Price history</span><span class="chart-unit">7 days · USD</span></div><svg id="spark" viewBox="0 0 400 90" role="img" preserveAspectRatio="none" aria-describedby="focus-note" hidden><path fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"></path></svg><p class="chart-note" id="focus-note">Loading price history…</p></div>
   </section>
   <p id="market-status" role="status" class="status">Loading market prices…</p>
+  <p id="storage-status" role="status" class="status" hidden></p>
+  <section class="panel detail" id="detail" tabindex="-1" hidden aria-labelledby="detail-title">
+    <div class="panel-head"><div><p class="eyebrow">Asset details</p><h2 id="detail-title"></h2></div><button class="outline" type="button" id="close-detail">Close details</button></div>
+    <p id="detail-state" class="subtle" role="status" hidden></p>
+    <div id="detail-content">
+      <dl id="detail-stats"></dl>
+      <div class="chart detail-chart"><div class="chart-head"><h3>Price history</h3><span class="chart-unit">7 days · USD</span></div><svg id="detail-spark" viewBox="0 0 400 90" role="img" preserveAspectRatio="none" aria-describedby="detail-chart-note" hidden><path fill="none" stroke="currentColor" stroke-width="2.5" vector-effect="non-scaling-stroke"></path></svg><p class="chart-note" id="detail-chart-note"></p></div>
+      <div class="actions"><a class="outline jump" id="detail-convert" href="#converter">Use in converter</a><a class="outline jump" id="detail-target" href="#targets">Set a price target</a></div>
+    </div>
+  </section>
   <div class="layout">
     <section class="panel market" id="market" aria-labelledby="market-title"><div class="panel-head"><div><p class="eyebrow">Explore</p><h2 id="market-title">Market prices</h2></div><span class="count" id="count">—</span></div>
       <div class="tools"><label class="search-label" for="search">Search coins<input id="search" type="search" placeholder="Name or symbol" autocomplete="off"></label>
@@ -28,14 +38,36 @@
       <div id="empty" class="empty" hidden><p id="empty-text"></p><button type="button" id="clear" class="outline">Clear search</button></div>
     </section>
     <aside>
-      <section class="panel" id="watchlist" aria-labelledby="watch-title"><p class="eyebrow">Personal list</p><h2 id="watch-title">Watchlist</h2><p class="subtle">Star a coin to keep it on this device.</p><ul id="saved"></ul><p id="watch-empty" class="empty-line">No saved coins yet.</p><p class="sr" role="status" id="watch-status"></p></section>
+      <section class="panel" id="watchlist" aria-labelledby="watch-title"><p class="eyebrow">Personal list</p><h2 id="watch-title">Watchlist</h2><p class="subtle">Star a coin to keep it on this device.</p><ul id="saved"></ul><p id="watch-empty" class="empty-line">No saved coins yet. <a href="#market">Explore the market</a>.</p><p class="sr" role="status" id="watch-status"></p></section>
       <section class="panel" id="converter" aria-labelledby="conv-title"><p class="eyebrow">Exchange tools</p><h2 id="conv-title">Currency converter</h2>
-        <form id="convert-form"><label for="coin">Coin<select id="coin" required></select></label><label for="amount">Amount<input type="number" id="amount" step="any" min="0" value="1" required></label>
+        <form id="convert-form" novalidate>
+          <label for="coin">Coin<select id="coin" aria-describedby="coin-error" required></select></label><p id="coin-error" class="field-error" hidden></p>
+          <label for="amount">Amount<input type="number" id="amount" inputmode="decimal" step="any" min="0" value="1" aria-describedby="amount-error" required></label><p id="amount-error" class="field-error" hidden></p>
+          <label for="convert-currency">Convert to<select id="convert-currency"><option>USD</option></select></label>
         <button type="submit" class="primary">Convert to <span id="unit">USD</span></button></form>
-        <p id="converted" class="result" aria-live="polite">Select a coin and enter an amount.</p><p class="status small" id="fx-status" role="status">Loading exchange rates…</p></section>
+        <p id="converted" class="result" role="status">Select a coin and enter an amount.</p><p id="conversion-note" class="small subtle" hidden></p>
+        <p class="status small" id="fx-status" role="status">Loading exchange rates…</p>
+      </section>
+      <section class="panel" id="targets" aria-labelledby="targets-title">
+        <p class="eyebrow">Price checks</p><h2 id="targets-title">Price targets</h2>
+        <p class="subtle small" id="target-how">Targets use USD. Checks run when this page receives live prices, including when you refresh here. There are no background notifications.</p>
+        <form id="target-form" novalidate aria-describedby="target-how">
+          <label for="target-coin">Coin<select id="target-coin" aria-describedby="target-coin-error" required></select></label><p id="target-coin-error" class="field-error" hidden></p>
+          <label for="target-direction">Condition<select id="target-direction"><option value="above">At or above</option><option value="below">At or below</option></select></label>
+          <label for="target-price">Target price (USD)<input type="number" id="target-price" inputmode="decimal" step="any" min="0" placeholder="e.g. 90000" aria-describedby="target-price-error" required></label><p id="target-price-error" class="field-error" hidden></p>
+          <div class="actions">
+            <button type="submit" class="primary" id="target-submit">Add target</button>
+            <button type="button" class="outline" id="target-cancel" hidden>Cancel edit</button>
+          </div>
+        </form>
+        <p id="target-status" class="small subtle" role="status"></p>
+        <p id="target-check" class="small subtle" hidden></p>
+        <div id="target-notifications" role="status" aria-label="Matched price targets"></div>
+        <ul id="target-list"></ul>
+        <p id="target-empty" class="empty-line">No price targets saved.</p>
+      </section>
     </aside>
   </div>
-  <section class="panel detail" id="detail" tabindex="-1" hidden aria-labelledby="detail-title"><div class="panel-head"><div><p class="eyebrow">Asset details</p><h2 id="detail-title"></h2></div><button class="outline" type="button" id="close-detail">Close details</button></div><dl id="detail-stats"></dl></section>
 </main>
 <footer><div class="wrap"><span>Crypto Watch</span><span>Market data: <a href="https://www.coingecko.com/en/api">CoinGecko</a> · FX reference rates: <a href="https://frankfurter.dev/">Frankfurter</a></span></div></footer>
 <script type="module" src="./src/main.mjs"></script>

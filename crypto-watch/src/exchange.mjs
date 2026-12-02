@@ -1,4 +1,5 @@
 export const CODES = ['USD', 'EUR', 'GBP', 'CAD'];
+export const defaultCurrency = value => CODES.includes(value) ? value : 'USD';
 export const META_URL = 'https://api.frankfurter.dev/v2/currencies';
 export const RATE_URL = 'https://api.frankfurter.dev/v2/rates?base=USD&quotes=EUR,GBP,CAD';
 export function normalizeRates(raw) {
@@ -20,10 +21,19 @@ export function normalizeNames(raw) {
   if (!CODES.every(c => names[c])) throw new Error('Missing currency names.');
   return names;
 }
+export function quantity(value) {
+  let result = value;
+  if (typeof value === 'string') {
+    const text = value.trim();
+    if (!/^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i.test(text)) return null;
+    result = Number(text);
+  }
+  return Number.isFinite(result) && result >= 0 ? result : null;
+}
+
 export function conversion(price, amount, rate) {
-  if (typeof amount === 'string' && amount.trim() === '') return null;
-  const qty = Number(amount);
-  if (!Number.isFinite(qty) || qty < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(rate) || rate <= 0) return null;
+  const qty = quantity(amount);
+  if (qty === null || !Number.isFinite(price) || price < 0 || !Number.isFinite(rate) || rate <= 0) return null;
   const result = price * qty * rate;
   return Number.isFinite(result) ? result : null;
 }

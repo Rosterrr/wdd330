@@ -2,8 +2,9 @@ export const MARKET_URL = 'https://api.coingecko.com/api/v3/coins/markets?vs_cur
 const number = v => typeof v === 'number' && Number.isFinite(v) ? v : null;
 const nonnegative = v => number(v) !== null && v >= 0 ? v : null;
 const text = v => typeof v === 'string' ? v.trim() : '';
+export const isCoinId = id => typeof id === 'string' && /^[a-z0-9][a-z0-9_.-]{0,149}$/.test(id);
 
-export function normalizeMarket(raw) {
+export function normalizeMarket(raw, {allowEmpty = false} = {}) {
   if (!Array.isArray(raw)) throw new Error('Unexpected market response.');
   const seen = new Set();
   const coins = [];
@@ -22,8 +23,27 @@ export function normalizeMarket(raw) {
         ? r.sparkline_in_7d.price.filter(v => nonnegative(v) !== null) : []
     });
   }
-  if (!coins.length) throw new Error('No usable coins in the market response.');
+  if (!coins.length && !(allowEmpty && raw.length === 0)) throw new Error('No usable coins in the market response.');
   return coins;
+}
+
+export function additionalQuoteBatches(topCoins, saved, targets, selected) {
+  const inMarket = new Set(topCoins.map(c => c.id));
+  const missing = [...new Set([...saved, ...targets.map(rule => rule.coinId), selected])]
+    .filter(id => isCoinId(id) && !inMarket.has(id)).sort();
+  const batches = [];
+  for (let i = 0; i < missing.length; i += 100) {
+    const ids = missing.slice(i, i + 100);
+    const url = new URL(MARKET_URL);
+    url.searchParams.set('ids', ids.join(','));
+    url.searchParams.set('per_page', String(ids.length));
+    const wanted = new Set(ids);
+    batches.push({
+      ids, key: 'quotes:' + ids.join(','), url: url.href,
+      normalize: raw => normalizeMarket(raw, {allowEmpty: true}).filter(c => wanted.has(c.id))
+    });
+  }
+  return batches;
 }
 
 export function selectCoins(coins, query, field = 'cap', direction = 'desc') {
